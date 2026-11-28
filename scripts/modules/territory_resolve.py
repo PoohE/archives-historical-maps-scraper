@@ -123,7 +123,12 @@ def load_indexes(api_call, terr_db, reg_db):
         if not nm:
             continue
         terr_stem_index.setdefault(stem(nm), pg["id"])
-        gub = (pr.get("Губерния", {}).get("select") or {}).get("name", "")
+        # 29.11.2026: из заголовка приходит «Боровского», стем «боров», а стем полного названия
+        # справочника — «боровский уезд»: пары не сходились (мост находил 1 основу из 51).
+        # Поэтому уезд индексируется ещё и по основе первого слова. Полное имя главнее (setdefault).
+        if "уезд" in nm.lower():
+            terr_stem_index.setdefault(stem(nm.split()[0]), pg["id"])
+        gub =(pr.get("Губерния", {}).get("select") or {}).get("name", "")
         terr_gub[pg["id"]] = gub
 
     reg_rows = load(reg_db)
