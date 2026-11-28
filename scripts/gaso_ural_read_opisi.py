@@ -1,4 +1,7 @@
-"""Распознавание сканов описей ГАСО-Урал пакетным Vision (Batch API, −50 %).
+"""ПЕРЕНОСНАЯ ВЕРСИЯ для Винки (25.11.2026): отправка потоком по 100 страниц, учёт отправленного
+в sent.jsonl после каждого пакета — память не растёт, обрыв не ведёт к повторной оплате.
+
+Распознавание сканов описей ГАСО-Урал пакетным Vision (Batch API, −50 %).
 
 Портал ГАСО-Урал публикует описи СКАНАМИ, а не записями дел. Проверка 09.11.2026
 на ф. 773 оп. 1 показала, что страницы описи — машинопись с таблицей из семи граф:
@@ -21,6 +24,7 @@
 import argparse
 import base64
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -33,7 +37,8 @@ ROOT = Path(__file__).resolve().parents[1] / "output" / "gaso_ural"
 SCANS = ROOT / "scans"
 BATCH = ROOT / "batches.json"
 OUT = ROOT / "opisi_rows.jsonl"
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5-5"
+SENT = ROOT / "sent_59_24_55.jsonl"   # что уже отправлено: cid → пакет (защита от двойной оплаты)
 
 SYSTEM = """Ты читаешь СКАН СТРАНИЦЫ АРХИВНОЙ ОПИСИ Государственного архива
 Свердловской области. Это машинопись середины XX века.
@@ -79,55 +84,63 @@ def pages(funds: list[str] | None) -> list[Path]:
     return out
 
 
+def to_custom(cid: str) -> str:
+    """custom_id Batch API допускает только [a-zA-Z0-9_-]: кириллицу (оп. «21-а») кодируем обратимо."""
+    return re.sub(r"[^a-zA-Z0-9_/-]", lambda m: f"-u{ord(m.group()):04x}-", cid).replace("/", "__")
+
+
+def from_custom(s: str) -> str:
+    return re.sub(r"-u([0-9a-f]{4})-", lambda m: chr(int(m.group(1), 16)), s.replace("__", "/"))
+
+
+def make_req(p: Path) -> dict:
+    cid = f"{p.parent.name}/{p.stem}"
+    img = base64.b64encode(p.read_bytes()).decode()
+    return {
+        "custom_id": to_custom(cid),
+        "params": {
+            "model": MODEL,
+            "max_tokens": 16000,
+            "system": SYSTEM,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": img}},
+                    {"type": "text", "text": (
+                        f"Скан описи: фонд и опись — {p.parent.name.replace('_', ', оп. ')}, "
+                        f"файл {p.name}. Верни JSON по схеме.")},
+                ],
+            }],
+        },
+    }
+
+
 def cmd_submit(args: argparse.Namespace) -> None:
     funds = [x.strip() for x in args.funds.split(",") if x.strip()] or None
     todo = pages(funds)
-    done: set[str] = set()
-    if OUT.exists():
-        for ln in OUT.open(encoding="utf-8"):
-            try:
-                done.add(json.loads(ln)["cid"])
-            except (json.JSONDecodeError, KeyError):
-                continue
-    todo = [p for p in todo if f"{p.parent.name}/{p.stem}" not in done]
+    sent: set[str] = set()
+    if SENT.exists():
+        for ln in SENT.open(encoding="utf-8"):
+            sent.add(json.loads(ln)["cid"])
+    todo = [p for p in todo if f"{p.parent.name}/{p.stem}" not in sent]
     if args.limit:
         todo = todo[: args.limit]
-    if not todo:
-        print("нечего отправлять")
+    print(f"к отправке страниц: {len(todo)} (уже отправлено ранее: {len(sent)})", flush=True)
+    if not todo or args.dry_run:
         return
-
-    reqs = []
-    for p in todo:
-        cid = f"{p.parent.name}/{p.stem}"
-        img = base64.b64encode(p.read_bytes()).decode()
-        reqs.append({
-            "custom_id": cid.replace("/", "__"),
-            "params": {
-                "model": MODEL,
-                "max_tokens": 16000,
-                "system": SYSTEM,
-                "messages": [{
-                    "role": "user",
-                    "content": [
-                        {"type": "image", "source": {
-                            "type": "base64", "media_type": "image/jpeg", "data": img}},
-                        {"type": "text", "text": (
-                            f"Скан описи: фонд и опись — {p.parent.name.replace('_', ', оп. ')}, "
-                            f"файл {p.name}. Верни JSON по схеме.")},
-                    ],
-                }],
-            },
-        })
     client = anthropic_client()
-    batches = []
-    for i in range(0, len(reqs), 100):
-        b = client.messages.batches.create(requests=reqs[i:i + 100])
-        batches.append({"id": b.id, "n": len(reqs[i:i + 100])})
-        print(f"  пакет {b.id}: {len(reqs[i:i + 100])} страниц", flush=True)
-    old = json.loads(BATCH.read_text(encoding="utf-8")) if BATCH.exists() else []
-    BATCH.write_text(json.dumps(old + batches, ensure_ascii=False, indent=1),
-                     encoding="utf-8")
-    print(f"отправлено страниц: {len(reqs)} в {len(batches)} пакетах → {BATCH}")
+    n = 0
+    for i in range(0, len(todo), 100):
+        chunk = todo[i:i + 100]
+        b = client.messages.batches.create(requests=[make_req(p) for p in chunk])
+        old = json.loads(BATCH.read_text(encoding="utf-8")) if BATCH.exists() else []
+        BATCH.write_text(json.dumps(old + [{"id": b.id, "n": len(chunk)}], ensure_ascii=False, indent=1), encoding="utf-8")
+        with SENT.open("a", encoding="utf-8") as f:
+            for p in chunk:
+                f.write(json.dumps({"cid": f"{p.parent.name}/{p.stem}", "batch": b.id}, ensure_ascii=False) + chr(10))
+        n += len(chunk)
+        print(f"  пакет {b.id}: {len(chunk)} страниц, всего {n}/{len(todo)}", flush=True)
+    print(f"отправлено страниц: {n} → {BATCH}")
 
 
 def cmd_collect(_: argparse.Namespace) -> None:
@@ -153,7 +166,7 @@ def cmd_collect(_: argparse.Namespace) -> None:
             if st != "ended":
                 continue
             for res in client.messages.batches.results(b["id"]):
-                cid = res.custom_id.replace("__", "/")
+                cid = from_custom(res.custom_id)
                 if cid in have:
                     continue
                 have.add(cid)
@@ -189,6 +202,7 @@ def main() -> None:
     s = sub.add_parser("submit")
     s.add_argument("--funds", default="")
     s.add_argument("--limit", type=int, default=0)
+    s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_submit)
     c = sub.add_parser("collect")
     c.set_defaults(func=cmd_collect)

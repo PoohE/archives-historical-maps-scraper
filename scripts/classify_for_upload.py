@@ -35,7 +35,7 @@ OUT = Path(__file__).resolve().parents[1] / "output"
 WORK = OUT / "upload_2026-11-11"
 BATCH = WORK / "batches.json"
 RESULT = WORK / "classified.jsonl"
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5-5"  # 26.11.2026: актуальный Sonnet
 PER_REQ = 25
 
 #: пакет → (файл, поле заголовка, поле контекста фонда/серии)
@@ -60,6 +60,8 @@ PACKS = [
     # (решение владельца). Классифицируем тем же проходом: нужен класс и уровень,
     # чтобы отсеять «текст» и не внести в каталог книги вместо источников.
     ("obzor1121", "paket_obzornye_2026-11-21.jsonl", "zagolovok_polnyi", "snippet"),
+    # 26.11.2026: ГАСО-Урал ф. 59, 24, 55 — распознано пакетным Vision на Винки 25.11.
+    ("gaso2611", "gaso_ural/package_59_24_55.jsonl", "title", "fond_name"),
 ]
 
 SYSTEM = """Ты разбираешь ЗАГОЛОВКИ АРХИВНЫХ ДЕЛ и библиотечных карточек XVIII — начала XX в.

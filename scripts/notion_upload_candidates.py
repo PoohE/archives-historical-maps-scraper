@@ -322,7 +322,10 @@ def main() -> None:
     journal = (io.open(os.devnull, "a", encoding="utf-8") if a.dry_run
                else io.open(d / "created_pages.jsonl", "a", encoding="utf-8"))
     for r in rows:
-        url = (r.get(URL_COL) or "").strip()
+        # ключ записи: ссылка; у архивов без онлайн-страниц дел (ГАКО, 27.11.2026) ссылки нет —
+        # тогда служебная колонка «_key» (шифр). В Notion она не пишется (нет в схеме), но по ней
+        # связываются relations/территория из export_review.json и ведётся журнал created_pages.
+        url = (r.get(URL_COL) or "").strip() or (r.get("_key") or "").strip()
         props: dict = {}
         for col, val in r.items():
             p = to_prop(col, val)
