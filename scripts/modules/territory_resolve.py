@@ -23,6 +23,13 @@ GUB_TO_REGION = {
     "смоленская": "Смоленская область",
     "ярославская": "Ярославская область",
 }
+# 30.11.2026: уезды, чья историческая губерния (поле «Губерния» справочника) не совпадает с нынешним
+# регионом: Юхновский уезд — Смоленская губ., ныне Калужская обл.; Переславский — Владимирская губ.,
+# ныне Ярославская обл. Регион для них берётся отсюда, а не из губернии.
+TERR_REGION_OVERRIDE = {
+    "юхнов": "Калужская область",
+    "переслав": "Ярославская область",
+}
 # прямой стем губернии в названии → регион (фолбэк, если территория не смэтчилась)
 REGION_STEMS = {
     "калуж": "Калужская область",
@@ -93,7 +100,9 @@ def resolve(title, url, terr_stem_index, terr_gub, reg_index, hints=None):
         if pid:
             terr_ids.append(pid)
             g = (terr_gub.get(pid) or "").lower()
-            if g in GUB_TO_REGION:
+            if stem(nm) in TERR_REGION_OVERRIDE:
+                regions.add(TERR_REGION_OVERRIDE[stem(nm)])
+            elif g in GUB_TO_REGION:
                 regions.add(GUB_TO_REGION[g])
     src = ((title or "") + " " + " ".join(hints or [])).lower().replace("ё", "е")
     for stm, name in REGION_STEMS.items():
