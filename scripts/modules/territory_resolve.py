@@ -97,7 +97,8 @@ def resolve(title, url, terr_stem_index, terr_gub, reg_index, hints=None):
                 regions.add(GUB_TO_REGION[g])
     src = ((title or "") + " " + " ".join(hints or [])).lower().replace("ё", "е")
     for stm, name in REGION_STEMS.items():
-        if stm in src:
+        # 30.11.2026: стем ищется с начала слова — иначе «Малоярославецкий» давал Ярославскую область (471 запись)
+        if re.search(r"(?<![а-я])" + stm, src):
             regions.add(name)
     reg_ids = [reg_index[n] for n in regions if n in reg_index]
     return list(dict.fromkeys(terr_ids)), list(dict.fromkeys(reg_ids))
