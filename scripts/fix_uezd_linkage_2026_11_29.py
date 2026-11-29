@@ -239,7 +239,10 @@ if __name__ == "__main__":
     g.add_argument("--dry-run", action="store_true")
     g.add_argument("--apply", action="store_true")
     g.add_argument("--verify", action="store_true")
+    ap.add_argument("--journal", default="", help="свой файл журнала (второй и следующие заходы)")
     a = ap.parse_args()
+    if a.journal:
+        JOURNAL = Path(a.journal)
     TOKEN = token()
     if a.verify:
         verify()
