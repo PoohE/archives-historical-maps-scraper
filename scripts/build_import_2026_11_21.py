@@ -111,6 +111,8 @@ def main() -> None:
                         "target_url": "https://www.notion.so/" + types[code].replace("-", "")})
         else:
             no_type += 1
+        if r.get("terr_url"):  # 30.11.2026: явная связь территории (обзорные — «Европейская Россия»)
+            rel.append({"property": "Охватываемая территория", "target_url": r["terr_url"]})
         recs.append({"url": url, "relations": rel,
                      "territory_hints": [r.get("terr_class")] if r.get("terr_class") else []})
 
