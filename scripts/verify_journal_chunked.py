@@ -32,6 +32,9 @@ def main() -> None:
     ap.add_argument("--exact", action="store_true")
     ap.add_argument("--max", type=int, default=0)
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--ids-key", default="ids", help="ключ ids территории в журнале (напр. terr_ids)")
+    ap.add_argument("--reg-key", default="", help="ключ ids регионов — сверить и «Современные регионы»")
+    ap.add_argument("--title-key", default="", help="ключ нового названия — сверить и «Название источника»")
     a = ap.parse_args()
     jr = Path(a.journal)
     res_path = jr.with_suffix(".verify.jsonl")
@@ -55,8 +58,12 @@ def main() -> None:
                     return e["page_id"], "нет страницы"
                 cur = {x["id"] for x in p["properties"][fx.PROP]["relation"]}
                 note = "".join(x.get("plain_text", "") for x in p["properties"]["Примечания"]["rich_text"])
-                ids = set(e["ids"])
+                ids = set(e[a.ids_key])
                 ok = (ids == cur if a.exact else ids <= cur) and a.mark in note
+                if ok and a.reg_key:
+                    ok = {x["id"] for x in p["properties"]["Современные регионы"]["relation"]} == set(e[a.reg_key])
+                if ok and a.title_key:
+                    ok = "".join(x.get("plain_text", "") for x in p["properties"]["Название источника"]["title"]) == e[a.title_key]
                 return e["page_id"], "ok" if ok else "расхождение"
             except Exception as exc:  # noqa: BLE001
                 return e["page_id"], f"ошибка: {type(exc).__name__}"
