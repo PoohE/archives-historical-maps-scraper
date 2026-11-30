@@ -56,4 +56,6 @@ def run() -> None:
 if __name__ == "__main__":
     fix_stdout()
     load_env()
+    if "--work" in sys.argv:  # 01.12: тот же разбор для следующей партии КП (строка 4.30)
+        W = W.parent / sys.argv[sys.argv.index("--work") + 1]
     run()

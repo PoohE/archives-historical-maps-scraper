@@ -140,7 +140,11 @@ def card_key(url: str) -> tuple[str, str] | None:
 
 def read_catalog_keys(verbose: bool = True) -> tuple[set[tuple[str, str]], str, int]:
     """Ключи карточек, уже стоящих в каталоге: свежая выгрузка + заливки после неё."""
-    exports = sorted((ROOT / "output").glob("notion_catalog_*_baseline.jsonl"))
+    # 01.12.2026: брать только ПОЛНЫЙ слепок — склеенный (`_merged_baseline`), если он есть. Выгрузка окнами
+    # (`snapshot_windows.py`) кладёт неполные части `notion_catalog_<время>_baseline.jsonl`, и последняя по имени
+    # оказывалась частью на ~15 тыс. записей: очередь посчитала «в каталоге» 123 вместо ~5 тыс.
+    merged = sorted((ROOT / "output").glob("notion_catalog_*_merged_baseline.jsonl"))
+    exports = merged or sorted((ROOT / "output").glob("notion_catalog_*_baseline.jsonl"))
     if not exports:
         raise SystemExit("нет выгрузки каталога: прогнать scripts/notion_catalog_export.py")
     latest = exports[-1]
