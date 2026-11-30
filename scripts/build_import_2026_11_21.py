@@ -43,7 +43,11 @@ TYPE_REL = ROOT / "output" / "notion_catalog_20261024_181943_relations.json"
 
 
 def main() -> None:
+    global WORK, SRC, OUT
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--work" in sys.argv:  # 30.11.2026: тот же сборщик для других пакетов улова (правило второго раза)
+        WORK = ROOT / "output" / sys.argv[sys.argv.index("--work") + 1]
+        SRC, OUT = WORK / "paket_k_zalivke.jsonl", WORK / "review_run"
     cols = next(csv.reader(SAMPLE.open(encoding="utf-8-sig")))
     types = json.loads(TYPE_REL.read_text(encoding="utf-8"))["Тип источника"]
     rows = [json.loads(ln) for ln in SRC.open(encoding="utf-8") if ln.strip()]
@@ -92,9 +96,9 @@ def main() -> None:
         if r.get("level") and r["level"] != "нет":
             line["Административный уровень"] = r["level"]
             line["Административный уровень: источник значения"] = "по заголовку (модель)"
-        line["Территория: источник значения"] = "территориальный гейт по заголовку"
-        line["Примечания"] = ("Улов добора 16–20.11.2026; территориальный гейт — «наша»; "
-                              f"класс «{r.get('class','')}»")
+        line["Территория: источник значения"] = r.get("terr_src") or "территориальный гейт по заголовку"
+        line["Примечания"] = r.get("note") or ("Улов добора 16–20.11.2026; территориальный гейт — «наша»; "
+                                               f"класс «{r.get('class','')}»")
         for col in SELECTS:                      # select не принимает запятую
             if "," in str(line.get(col, "")):
                 line[col] = str(line[col]).replace(",", " —")
