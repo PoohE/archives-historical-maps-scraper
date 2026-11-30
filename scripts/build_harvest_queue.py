@@ -55,6 +55,8 @@ CATALOG_LINK = "Ссылка на онлайн-архив"
 HOLDER = {
     "search.rsl.ru": "РГБ",
     "rusneb.ru": "НЭБ",
+    "kp.rusneb.ru": "КП",       # 01.12.2026: «Книжные памятники» — свой держатель, как в журналах добора
+    "knpam.rusneb.ru": "КП",
     "prlib.ru": "ПрБ",
     "elib.rgo.ru": "РГО",
     "elib.shpl.ru": "ГПИБ",
@@ -79,6 +81,12 @@ HOLDER = {
 # правится отдельно, чтобы не менять поведение уже сделанных прогонов.
 EXTRA_RE = {
     "goskatalog.ru": re.compile(r"goskatalog\.ru/(?:gk/|portal/)?#!/object/id=(\d+)"),
+    # 01.12.2026: «Книжные памятники» НЭБ — карточка вида `kp.rusneb.ru/item/material/<slug>` (бывает
+    # `old.kp…`, `knpam…`). Шаблон НЭБ ждёт `rusneb.ru/catalog/…`, поэтому такие ссылки получали ключ None
+    # и молча выпадали из очереди: 981 карточка не дошла ни до добора, ни до каталога (сверка 30.11,
+    # строка 4.29 реестра). Разделы `item/thematicsection/…` — не карточки, ключа не получают.
+    "kp.rusneb.ru": re.compile(r"kp\.rusneb\.ru/item/material/([^/?#\s]+)"),
+    "knpam.rusneb.ru": re.compile(r"knpam\.rusneb\.ru/item/material/([^/?#\s]+)"),
 }
 
 # РГАДА: у записи четыре разные формы ссылки, и у каждой свой уровень. Прежний единый
@@ -175,7 +183,11 @@ def read_catalog_keys(verbose: bool = True) -> tuple[set[tuple[str, str]], str, 
 def read_harvested() -> set[tuple[str, str]]:
     """Ключи карточек, по которым добор уже отработал (метаданные сняты или карточка пуста)."""
     keys: set[tuple[str, str]] = set()
-    for p in sorted((ROOT / "output").glob("work_*/harvested*.jsonl")):
+    # 01.12.2026: добор пишет журналы не только в work_*/ — `harvest_cards.py --queue X` кладёт harvested.jsonl
+    # рядом с очередью (harvest_queue_*/, kp429_*/, rgo411_*/ …). Без них уже добранное и разобранное (в т. ч.
+    # отклонённое) снова попадало в очередь: проба 01.12 поставила бы 1 953 карточки КП вместо ~1 000 новых.
+    paths = sorted(set((ROOT / "output").glob("work_*/harvested*.jsonl")) | set((ROOT / "output").glob("*/harvested.jsonl")))
+    for p in paths:
         for ln in p.open(encoding="utf-8"):
             try:
                 rec = json.loads(ln)
