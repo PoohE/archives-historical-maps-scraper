@@ -79,7 +79,7 @@ def main() -> None:
         line["Название источника"] = r.get("zagolovok_polnyi") or ""
         line["Ссылка на онлайн-архив"] = url
         line["Место хранения"] = ARCHIVE.get(r.get("holder"), r.get("holder") or "")
-        line["Статус доступа"] = "Открытый доступ"
+        line["Статус доступа"] = r.get("access") or "Открытый доступ"  # 30.11: СОУНБ — по паролю
         if lo:
             line["Год создания (нижняя)"] = lo
             line["Год создания (верхняя)"] = hi or lo
