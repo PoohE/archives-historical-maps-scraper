@@ -92,6 +92,9 @@ def main() -> None:
                 continue
             seen.add((f, op, n))
             title = re.sub(r"\s+", " ", str(r.get("title") or "")).strip()
+            if re.fullmatch(r"[А-ЯЁ][\w\-]+\s+(у\.|уезд)\.?", title):
+                stat["заголовок раздела, не дело"] += 1
+                continue
             uezd = str(r.get("uezd") or "").strip()
             code, level = code_of(f, title)
             place = f"{g[0]} губ." + (f", {uezd} у." if uezd and uezd.lower() not in title.lower() else "")
@@ -112,6 +115,9 @@ def main() -> None:
             note = [f"Опись РГАДА распознана моделью по образу 01.12.2026 (стр. {pg['page']}); решение владельца 01.12 "
                     "(смета согласована Алейниковым). Заголовок сверять с образом описи.",
                     f"Тип {code} — по правилу фонда."]
+            if (f, op) != ("1355", "1"):
+                note.append("Номер дела прочитан по мелкому образу описи, где две колонки номеров (порядковый и номер "
+                            "дела), — шифр сверить по странице описи (ссылка). Решение владельца 01.12: вносить с пометкой.")
             if r.get("handwritten"):
                 note.append("Помета от руки: " + ", ".join(map(str, r["handwritten"]))[:200] + ".")
             if r.get("doubt"):
