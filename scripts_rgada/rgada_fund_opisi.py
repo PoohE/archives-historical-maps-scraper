@@ -51,7 +51,7 @@ from common import fix_stdout  # noqa: E402
 
 OUT = ROOT / "output" / "rgada_poisk"
 HOST = "http://rgada.info"
-UA = {"User-Agent": "Mozilla/5.0 (research; IGRAS RNF 26-17-00347; contact down.pooh@gmail.com)"}
+UA = {"User-Agent": "Mozilla/5.0 (research catalog client)"}  # 01.12: без личного адреса в запросах
 DELAY = 1.5
 
 TR = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
@@ -79,7 +79,7 @@ def get(url: str, tries: int = 3) -> str:
 
 def opisi(fund: str) -> list[dict]:
     """Перечень описей фонда: номер, название, годы, кол-во дел, ссылки на образы и PDF."""
-    url = f"{HOST}/poisk/index.php?" + urllib.parse.urlencode({"fund_number": fund, "Sk": "500"})
+    url = f"{HOST}/poisk/index.php?" + urllib.parse.urlencode({"fund_number": fund, "Sk": "3000"})
     html = get(url)
     rows: list[dict] = []
     for tr in TR.findall(html):
