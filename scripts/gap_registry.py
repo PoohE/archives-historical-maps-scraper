@@ -26,8 +26,8 @@ from series910_notion_link import SERIES_DS, query_all, title_of  # noqa: E402
 
 BASELINE = Path(
     r"D:\Dropbox\Project\Pooh\19 Каталогизация исторических источников России"
-    r"\Представленность исторических картографических источников в федеральных "
-    r"и региональных архивах и библиотеках\данные\текущий_baseline.jsonl"
+    r"\Представленность исторических картографических источников"
+    r"\данные\текущий_baseline.jsonl"
 )
 OUT = Path(__file__).resolve().parents[1] / "output" / "gap_registry"
 ARCH_DS = "fedbea82-520d-4f03-b8bc-793a29a25e79"

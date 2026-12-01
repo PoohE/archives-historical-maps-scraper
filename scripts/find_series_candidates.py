@@ -16,8 +16,8 @@ from common import fix_stdout  # noqa: E402
 
 BASELINE = Path(
     r"D:\Dropbox\Project\Pooh\19 Каталогизация исторических источников России"
-    r"\Представленность исторических картографических источников в федеральных "
-    r"и региональных архивах и библиотеках\данные\текущий_baseline.jsonl"
+    r"\Представленность исторических картографических источников"
+    r"\данные\текущий_baseline.jsonl"
 )
 OUT = Path(
     r"C:\Users\admin\AppData\Local\Temp\claude"

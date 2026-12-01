@@ -46,8 +46,8 @@ WORK = m.OUT_DIR / "notion_export_parts"
 PARTS = WORK / "parts"
 STABLE = Path(
     r"D:\Dropbox\Project\Pooh\19 Каталогизация исторических источников России"
-    r"\Представленность исторических картографических источников в федеральных"
-    r" и региональных архивах и библиотеках\данные")
+    r"\Представленность исторических картографических источников"
+    r"\данные")
 SIMPLE = {"title", "rich_text", "number", "select", "multi_select", "url", "date",
           "checkbox", "status", "email", "phone_number", "formula", "auto_increment_id",
           "created_time", "last_edited_time", "unique_id"}
