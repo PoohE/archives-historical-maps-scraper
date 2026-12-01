@@ -35,8 +35,15 @@ def main() -> None:
             if e["page_id"] in done:
                 continue
             pr = fx.api("GET", f"/pages/{e['page_id']}")["properties"]
-            if (pr["Статус приёмки"].get("select") or {}).get("name") != "кандидат":
-                print("  пропуск — не кандидат:", e["page_id"])
+            st0 = (pr["Статус приёмки"].get("select") or {}).get("name")
+            if st0 != "кандидат":
+                if st0 == "принято":  # принята прошлым (убитым) прогоном — отметить в журнале
+                    f.write(json.dumps({"page_id": e["page_id"], "было": "?", "стало": "принято", "date": a.date,
+                                        "note": "принята прежним прогоном"}, ensure_ascii=False) + "\n")
+                    f.flush()
+                    done.add(e["page_id"])
+                else:
+                    print("  пропуск — не кандидат:", e["page_id"], st0)
                 continue
             old = fx.resend_rich_text(pr["Примечания"]["rich_text"])
             fx.api("PATCH", f"/pages/{e['page_id']}", {"properties": {
@@ -44,6 +51,10 @@ def main() -> None:
                 "Примечания": {"rich_text": old + [{"type": "text", "text": {"content": (" " if old else "") + mark}}]}}})
             f.write(json.dumps({"page_id": e["page_id"], "было": "кандидат", "стало": "принято", "date": a.date},
                                ensure_ascii=False) + "\n")
+            f.flush()  # 01.12: без сброса убитый прогон оставлял пустой журнал при сделанных правках
+            done.add(e["page_id"])
+            if len(done) % 100 == 0:
+                print(f"  принято {len(done)}/{len(rows)}", flush=True)
     c, terr = Counter(), Counter()
     for e in rows:
         pr = fx.api("GET", f"/pages/{e['page_id']}")["properties"]
