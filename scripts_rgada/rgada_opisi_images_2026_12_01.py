@@ -63,6 +63,8 @@ def plan() -> None:
 
 def download() -> None:
     tg = json.loads(TARGETS.read_text(encoding="utf-8"))
+    if len(sys.argv) > 2:  # 01.12: только названные фонды (ф. 1354 — отложен: нужны тайлы полного разрешения)
+        tg = [t for t in tg if t["fund"] in sys.argv[2].split(",")]
     n = skip = err = 0
     for t in tg:
         for u in t.get("images") or []:
