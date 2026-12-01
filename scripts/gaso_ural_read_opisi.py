@@ -150,12 +150,17 @@ def cmd_collect(_: argparse.Namespace) -> None:
     batches = json.loads(BATCH.read_text(encoding="utf-8"))
     # дедуп: повторный collect по тому же пакету иначе дублирует страницы в файле
     have: set[str] = set()
+    errs_seen: set[str] = set()
     if OUT.exists():
         for ln in OUT.open(encoding="utf-8"):
             try:
-                have.add(json.loads(ln)["cid"])
-            except (json.JSONDecodeError, KeyError):
+                r = json.loads(ln)
+            except json.JSONDecodeError:
                 continue
+            # 01.12: страница с ошибкой не считается готовой — после повторной отправки (оп. 14 ф. 59:
+            # сначала ушли HTML-заглушки) новый результат должен лечь; читатели берут последнюю удачную
+            if "cid" in r:
+                (errs_seen if "error" in r else have).add(r["cid"])
     rows = 0
     pages_ok = 0
     with OUT.open("a", encoding="utf-8") as f:
@@ -169,8 +174,10 @@ def cmd_collect(_: argparse.Namespace) -> None:
                 cid = from_custom(res.custom_id)
                 if cid in have:
                     continue
-                have.add(cid)
                 if res.result.type != "succeeded":
+                    if cid in errs_seen:
+                        continue
+                    errs_seen.add(cid)
                     f.write(json.dumps({"cid": cid, "error": res.result.type},
                                        ensure_ascii=False) + chr(10))
                     continue
@@ -181,10 +188,14 @@ def cmd_collect(_: argparse.Namespace) -> None:
                 try:
                     data = json.loads(txt)
                 except json.JSONDecodeError:
+                    if cid in errs_seen:
+                        continue
+                    errs_seen.add(cid)
                     f.write(json.dumps({"cid": cid, "error": "не JSON",
                                         "raw": txt[:400]}, ensure_ascii=False) + chr(10))
                     continue
                 data["cid"] = cid
+                have.add(cid)
                 f.write(json.dumps(data, ensure_ascii=False) + chr(10))
                 pages_ok += 1
                 rows += len(data.get("rows") or [])

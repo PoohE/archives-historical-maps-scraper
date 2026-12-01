@@ -79,6 +79,8 @@ def main() -> None:
     last_full: dict[str, str] = {}
     last_dates: dict[str, str] = {}
     for cid, d in sorted(seen.items()):
+        if ONLY and not str(cid).startswith(ONLY + "/"):
+            continue
         kinds[d.get("page_kind") or "?"] += 1
         fond, opis = (cid.split("/")[0].split("_") + ["?"])[:2]
         key = f"{fond}_{opis}"
@@ -181,6 +183,12 @@ def main() -> None:
         print(f"  {c:5d}  1:{den}")
     print(f"\n→ {OUT}")
 
+
+#: 01.12: пакет по одной описи, не перезаписывая общий package.jsonl (уже внесённый)
+#:   python gaso_ural_package.py --only 59_14   → package_59_14.jsonl
+ONLY = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
+if ONLY:
+    OUT = ROOT / f"package_{ONLY}.jsonl"
 
 if __name__ == "__main__":
     main()
