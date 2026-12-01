@@ -40,6 +40,19 @@ PERM_HINT = ["Пермская губерния"]
 CITY = re.compile(r"\bгород|\bг\.\s*[А-ЯЁ]", re.I)
 YEARS = re.compile(r"(?<!\d)(1[6-9]\d{2})(?!\d)")
 STEM = {"Пермская": "перм", "Смоленская": "смолен", "Калужская": "калуж", "Ярославская": "ярослав"}
+RECOG = "25.11.2026"
+PERM_UEZD = re.compile(r"перм|екатеринбург|верхотур|камышлов|шадрин|ирбит|красноуфим|осинск|кунгур|оханск|соликам|чердын")
+LINKMAP: dict[str, str] = {}   # 01.12, оп. 14 ф. 59: свой путь сканов на портале (lists/3499/…), карта номер → адрес
+RUN = "gaso2611_review_run"
+
+# 01.12: тот же адаптер для ф. 59 оп. 14 —
+#   python build_import_gaso_2026_11_26.py --op14
+if "--op14" in sys.argv:
+    SRC = OUT / "gaso_ural" / "package_59_14.jsonl"
+    WORK = OUT / "upload_2026-12-01_gaso59_14"
+    TYPED = WORK / "typed.jsonl"
+    TODAY, RECOG, RUN = "2026-12-01", "01.12.2026", "gaso0112_review_run"
+    LINKMAP = json.loads((OUT / "gaso_ural" / "scans_59_14_map.json").read_text(encoding="utf-8"))
 
 
 def foreign_names() -> dict[str, tuple[str, str]]:
@@ -96,6 +109,13 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         if scope == "чужая":
             drop(t, r, "территориальный гейт: в заголовке названа территория вне четырёх губерний", "отсев: чужая территория (гейт)")
             continue
+        # 01.12, оп. 14: гейт не знает уездов Оренбургской, Уфимской, Вятской губерний и Тургайской обл.
+        # («Челябинский уезд», «Глазовский уезд») — 466 таких дел ушли бы в Пермскую «по фондообразователю».
+        # Правило 26.11 то же: назван уезд другой губернии → отсев. Пермская — по её уездам.
+        if LINKMAP and terr_model and not gubs and not PERM_UEZD.search(tl):
+            drop(t, r, f"в заголовке названа территория вне четырёх губерний: «{terr_model[:80]}» (прочитано моделью)",
+                 "отсев: чужая территория (заголовок, модель)")
+            continue
         m = frx.search(t["title"])
         if m and not gubs:
             g, sure = foreign[m.group(1)]
@@ -124,10 +144,11 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         row["Фонд"], row["Опись"], row["Единица хранения"] = fond, str(r.get("opis") or ""), delo
         row["Описание"] = f"{r.get('fond_name') or ''} Крайние даты по описи: {r.get('dates') or '—'}."[:1900]
         page = str(r.get("page") or "")
-        row["Ссылка на онлайн-архив"] = (f"{b.GASO_BASE}/upload/images/lists_auto/{page}.jpg"
-                                         f"#ф{fond}-о{r.get('opis')}-д{r.get('delo')}" if page else "")
+        img = LINKMAP.get(page.split("/")[-1]) if LINKMAP else f"upload/images/lists_auto/{page}.jpg"
+        row["Ссылка на онлайн-архив"] = (f"{b.GASO_BASE}/{img}#ф{fond}-о{r.get('opis')}-д{r.get('delo')}"
+                                         if page and img else "")
         note = ["Ссылка ведёт на СКАН СТРАНИЦЫ ОПИСИ: портал ГАСО-Урал записей дел не публикует, дела не оцифрованы.",
-                "Опись распознана моделью по скану 25.11.2026 — заголовок сверять с образом."]
+                f"Опись распознана моделью по скану {RECOG} — заголовок сверять с образом."]
         row["Статус доступа"] = "Только метаданные"
         sh, size = b.sheets_and_size(r.get("sheets"))
         row["Листы / страницы"], row["Размер листа (мм)"] = sh, size
@@ -218,7 +239,7 @@ def main() -> None:  # noqa: PLR0912, PLR0915
         if seen[u] > 1:
             row["Ссылка на онлайн-архив"] = rel["url"] = f"{u}-{seen[u]}"
             row["Примечания"] = (row["Примечания"] + f" В описи это дело описано несколькими строками (строка {seen[u]}).")[:1900]
-    d = WORK / "gaso2611_review_run"
+    d = WORK / RUN
     d.mkdir(parents=True, exist_ok=True)
     with (d / "notion_import.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=b.COLUMNS + b.PROV_COLUMNS)
